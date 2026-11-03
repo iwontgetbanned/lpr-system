@@ -28,13 +28,18 @@ class Pipeline:
         self.reader = reader or PlateReader(settings)
         self.voter = PlateVoter(settings.plate_regex, settings.min_votes, settings.allowed_chars)
         self.labels: dict[int, str] = {}
+        self.plate_crops: dict[int, object] = {}
         self._seen: dict[int, int] = {}
 
-    def process(self, frame) -> tuple[list[PlateVote], list, tuple[int, int, int, int]]:
-        """Detect inside the lane crop. Boxes are returned in full-frame coordinates."""
+    def process(self, frame) -> tuple[list[PlateVote], list[tuple[int, str]], list, tuple[int, int, int, int]]:
+        """Detect inside the lane crop. Boxes are returned in full-frame coordinates.
+
+        The second value is each plate string read on this frame, before voting.
+        """
         lane, origin, zone = lane_crop(frame, self.settings.crop)
         result = self.tracker.track_frame(lane)
         detections = shift_detections(detections_from_result(result), origin)
+        reads: list[tuple[int, str]] = []
         locked: list[PlateVote] = []
         for detection in detections:
             if detection.track_id is None:
@@ -44,15 +49,18 @@ class Pipeline:
             if count % self.settings.ocr_every_n != 1:
                 continue
             plate_crop = crop_box(frame, detection.xyxy)
+            if plate_crop is not None:
+                self.plate_crops[detection.track_id] = plate_crop
             text = self.reader.read(plate_crop)
             if text:
                 self.labels[detection.track_id] = text
+                reads.append((detection.track_id, text))
             vote = self.voter.add(detection.track_id, text)
             if vote is None:
                 continue
             self.labels[vote.track_id] = vote.plate
             locked.append(vote)
-        return locked, detections, zone
+        return locked, reads, detections, zone
 
     def winners(self) -> list[PlateVote]:
         return self.voter.winners()

@@ -18,6 +18,8 @@ import cv2
 from lpr.capture.stream import iter_frames
 from lpr.config import load_settings
 from lpr.pipeline import Pipeline
+from lpr.storage.database import Database
+from lpr.storage.snapshots import PassRecorder
 from lpr.utils.visualization import draw_tracks
 
 
@@ -53,21 +55,51 @@ def main() -> None:
     settings = load_settings()
     source = resolve_source(args.source or settings.source)
     pipeline = Pipeline(settings)
+    database = Database(settings.database)
+    recorder = PassRecorder(
+        settings.clip_dir,
+        settings.snapshot_dir,
+        pre_seconds=settings.clip_pre_seconds,
+        post_seconds=settings.clip_post_seconds,
+    )
     print(f"Reading plates from {display_source(source)}")
     print("Press q in the video window to stop.")
     try:
         cv2.namedWindow("LPR", cv2.WINDOW_NORMAL)
         cv2.resizeWindow("LPR", 1280, 720)
         for frame in iter_frames(source):
-            locked, detections, zone = pipeline.process(frame)
+            recorder.note_frame(frame)
+            locked, reads, detections, zone = pipeline.process(frame)
+            active_ids = {detection.track_id for detection in detections if detection.track_id is not None}
+            for track_id, text in reads:
+                print(f"plate {text} (track {track_id})", flush=True)
             for vote in locked:
-                print(f"track {vote.track_id}: {vote.plate} ({vote.count}/{vote.total})", flush=True)
+                print(f"confirmed track {vote.track_id}: {vote.plate} ({vote.count}/{vote.total})", flush=True)
+                recorder.start(vote, pipeline.plate_crops.get(vote.track_id))
+            for saved in recorder.observe(active_ids):
+                _store_pass(database, saved)
             shown = draw_tracks(frame, detections, pipeline.labels, zone)
             cv2.imshow("LPR", shown)
             if cv2.waitKey(1) & 0xFF == ord("q"):
                 break
     finally:
+        for saved in recorder.flush():
+            _store_pass(database, saved)
+        database.close()
         cv2.destroyAllWindows()
+
+
+def _store_pass(database: Database, saved) -> None:
+    database.insert(
+        plate=saved.plate,
+        track_id=saved.track_id,
+        vote_count=saved.vote_count,
+        vote_total=saved.vote_total,
+        clip_path=saved.clip_path,
+        snapshot_path=saved.snapshot_path,
+        seen_at=saved.seen_at,
+    )
+    print(f"saved {saved.plate} -> {saved.clip_path}", flush=True)
 
 
 if __name__ == "__main__":

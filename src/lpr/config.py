@@ -53,14 +53,19 @@ class Settings:
     conf: float = 0.25
     iou: float = 0.7
     tracker: str = "bytetrack.yaml"
-    weights: Path = field(default_factory=lambda: ROOT / "models" / "plate_detector.pt")
+    weights: Path = field(default_factory=lambda: ROOT / "models" / "plate_yolo11s.pt")
     ocr_every_n: int = 5
     min_votes: int = 3
     ocr_model: str = "cct-s-v2-global-model"
     allowed_chars: str = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"
     plate_regex: str = r"^[A-Z0-9]{4,8}$"
     source: str = ""
-    crop: tuple[float, float, float, float] = (0.40, 0.50, 0.73, 0.70)
+    crop: tuple[float, float, float, float] = (0.30, 0.50, 0.63, 0.70)
+    database: Path = field(default_factory=lambda: ROOT / "logs" / "lpr.sqlite")
+    snapshot_dir: Path = field(default_factory=lambda: ROOT / "logs" / "snapshots")
+    clip_dir: Path = field(default_factory=lambda: ROOT / "logs" / "clips")
+    clip_pre_seconds: float = 3.0
+    clip_post_seconds: float = 1.0
 
 
 def load_settings() -> Settings:
@@ -83,12 +88,17 @@ def load_settings() -> Settings:
         conf=float(default.get("conf", 0.25)),
         iou=float(default.get("iou", 0.7)),
         tracker=str(default.get("tracker", "bytetrack.yaml")),
-        weights=_resolve(default.get("weights", "models/plate_detector.pt")),
+        weights=_resolve(default.get("weights", "models/plate_yolo11s.pt")),
         ocr_every_n=int(default.get("ocr_every_n", 5)),
         min_votes=int(default.get("min_votes", 3)),
         ocr_model=str(ocr.get("model", "cct-s-v2-global-model")),
         allowed_chars=str(ocr.get("allowed_chars", "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789")),
         plate_regex=str(ocr.get("regex", r"^[A-Z0-9]{4,8}$")),
         source=source,
-        crop=tuple(float(value) for value in default.get("crop", (0.40, 0.50, 0.73, 0.70))),
+        crop=tuple(float(value) for value in default.get("crop", (0.30, 0.50, 0.63, 0.70))),
+        database=_resolve(default.get("database", "logs/lpr.sqlite")),
+        snapshot_dir=_resolve(default.get("snapshot_dir", "logs/snapshots")),
+        clip_dir=_resolve(default.get("clip_dir", "logs/clips")),
+        clip_pre_seconds=float(default.get("clip_pre_seconds", 3.0)),
+        clip_post_seconds=float(default.get("clip_post_seconds", 1.0)),
     )
