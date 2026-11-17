@@ -15,7 +15,7 @@ sys.path.insert(0, str(ROOT / "src"))
 
 import cv2
 
-from lpr.capture.stream import iter_frames
+from lpr.capture.stream import open_capture, read_frames
 from lpr.config import load_settings
 from lpr.pipeline import Pipeline
 from lpr.storage.database import Database
@@ -54,21 +54,30 @@ def main() -> None:
     args = parse_args()
     settings = load_settings()
     source = resolve_source(args.source or settings.source)
+    with open_capture(source) as capture:
+        run_capture(settings, source, capture)
+
+
+def run_capture(settings, source, capture) -> None:
     pipeline = Pipeline(settings)
     database = Database(settings.database)
+    live_stream = isinstance(source, str) and "://" in source
+    video_file = isinstance(source, str) and not live_stream
     recorder = PassRecorder(
         settings.clip_dir,
         settings.snapshot_dir,
         pre_seconds=settings.clip_pre_seconds,
         post_seconds=settings.clip_post_seconds,
+        source_fps=capture.get(cv2.CAP_PROP_FPS),
     )
     print(f"Reading plates from {display_source(source)}")
     print("Press q in the video window to stop.")
     try:
         cv2.namedWindow("LPR", cv2.WINDOW_NORMAL)
         cv2.resizeWindow("LPR", 1280, 720)
-        for frame in iter_frames(source):
-            recorder.note_frame(frame)
+        for index, frame in enumerate(read_frames(capture, retry=live_stream)):
+            timestamp = index / recorder.fps if video_file else None
+            recorder.note_frame(frame, timestamp=timestamp)
             locked, reads, detections, zone = pipeline.process(frame)
             active_ids = {detection.track_id for detection in detections if detection.track_id is not None}
             for track_id, text in reads:

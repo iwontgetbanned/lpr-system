@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 import time
 from collections import deque
 from dataclasses import dataclass, field
@@ -46,6 +47,7 @@ class PassRecorder:
         max_width: int = 1280,
         max_clip_seconds: float = 20.0,
         clock=None,
+        source_fps: float = 15.0,
     ) -> None:
         self.clip_dir = Path(clip_dir)
         self.snapshot_dir = Path(snapshot_dir)
@@ -55,14 +57,15 @@ class PassRecorder:
         self.post_seconds = post_seconds
         self.max_width = max_width
         self.max_clip_seconds = max_clip_seconds
+        self.fps = source_fps if math.isfinite(source_fps) and source_fps > 0 else 15.0
         self._clock = clock or time.monotonic
         self._buffer: deque[tuple[float, np.ndarray]] = deque()
         self._open: dict[int, _OpenPass] = {}
         self._now = 0.0
         self._current: np.ndarray | None = None
 
-    def note_frame(self, frame) -> None:
-        self._now = self._clock()
+    def note_frame(self, frame, *, timestamp: float | None = None) -> None:
+        self._now = self._clock() if timestamp is None else timestamp
         self._current = _fit_width(frame, self.max_width)
         self._buffer.append((self._now, self._current))
         cutoff = self._now - self.pre_seconds
@@ -106,7 +109,7 @@ class PassRecorder:
     def _append(self, passage: _OpenPass) -> None:
         if self._current is None:
             return
-        if len(passage.frames) >= max(int(self.max_clip_seconds * 15), 1):
+        if len(passage.frames) >= max(int(self.max_clip_seconds * self.fps), 1):
             return
         passage.frames.append(self._current)
 
@@ -117,7 +120,7 @@ class PassRecorder:
         snapshot_path = self.snapshot_dir / f"{stamp}_{plate}.jpg"
         if passage.snapshot is not None:
             cv2.imwrite(str(snapshot_path), passage.snapshot)
-        _write_clip(passage.frames, clip_path)
+        _write_clip(passage.frames, clip_path, self.fps)
         return SavedPass(
             plate=passage.vote.plate,
             track_id=passage.vote.track_id,
