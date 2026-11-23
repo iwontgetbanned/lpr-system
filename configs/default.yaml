@@ -4,13 +4,14 @@ conf: 0.25
 iou: 0.7
 tracker: bytetrack.yaml
 weights: models/plate_yolo11s.pt
-ocr_every_n: 5
-min_votes: 3
+# Temporary: read every sighting and save the first valid plate. Restore to 5 and 3 after the clip test.
+ocr_every_n: 1
+min_votes: 1
 # Lane region as fractions of the frame: left, top, right, bottom.
-# Near-lane crop, restore after the full-frame check: [0.30, 0.50, 0.63, 0.70]
-crop: [0.0, 0.0, 1.0, 1.0]
+crop: [0.30, 0.40, 0.63, 0.70]
 database: logs/lpr.sqlite
 snapshot_dir: logs/snapshots
+detection_dir: logs/detections
 clip_dir: logs/clips
 clip_pre_seconds: 3
 clip_post_seconds: 1

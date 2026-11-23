@@ -10,8 +10,10 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
+from lpr.detection.detector import Detection
 from lpr.recognition.validate import PlateVote
 from lpr.storage.database import Database
+from lpr.storage.shots import DetectionShots
 from lpr.storage.snapshots import PassRecorder
 
 
@@ -70,6 +72,34 @@ class StorageTests(unittest.TestCase):
             self.assertEqual(row_id, 1)
             self.assertEqual(recent[0]["plate"], "ESZ107")
             self.assertEqual(recent[0]["clip_path"], saved[0].clip_path)
+
+    def test_green_box_saves_one_still_per_track(self):
+        clock = {"t": 0.0}
+
+        def now():
+            return clock["t"]
+
+        with tempfile.TemporaryDirectory() as folder:
+            shots = DetectionShots(Path(folder), clock=now)
+            frame = np.zeros((30, 40, 3), dtype=np.uint8)
+            box = Detection((1, 2, 20, 18), 0.9, track_id=4)
+            first = shots.capture(frame, [box], {}, camera="Primary", now=0.0)
+            self.assertIsNotNone(first)
+            self.assertEqual(first.plate, "unread")
+            self.assertIsNotNone(cv2.imread(str(Path(folder) / first.name)))
+            clock["t"] = 0.2
+            self.assertIsNone(shots.capture(frame, [box], {4: "ESZ107"}, camera="Primary", now=0.2))
+            other = Detection((1, 2, 20, 18), 0.8, track_id=None)
+            clock["t"] = 0.4
+            self.assertIsNotNone(shots.capture(frame, [other], {}, now=0.4))
+            clock["t"] = 0.8
+            self.assertIsNone(shots.capture(frame, [other], {}, now=0.8))
+            clock["t"] = 1.5
+            untracked = shots.capture(frame, [other], {}, now=1.5)
+            self.assertIsNotNone(untracked)
+            self.assertEqual(len(shots.recent()), 3)
+            self.assertIsNone(shots.file("../secret.jpg"))
+            self.assertEqual(shots.file(first.name).name, first.name)
 
     def test_missing_fps_uses_fallback(self):
         with tempfile.TemporaryDirectory() as folder:

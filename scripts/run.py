@@ -19,6 +19,7 @@ from lpr.capture.stream import open_capture, read_frames
 from lpr.config import load_settings
 from lpr.pipeline import Pipeline
 from lpr.storage.database import Database
+from lpr.storage.shots import DetectionShots
 from lpr.storage.snapshots import PassRecorder
 from lpr.utils.visualization import draw_tracks
 
@@ -63,6 +64,7 @@ def run_capture(settings, source, capture) -> None:
     database = Database(settings.database)
     live_stream = isinstance(source, str) and "://" in source
     video_file = isinstance(source, str) and not live_stream
+    shots = DetectionShots(settings.detection_dir)
     recorder = PassRecorder(
         settings.clip_dir,
         settings.snapshot_dir,
@@ -88,6 +90,9 @@ def run_capture(settings, source, capture) -> None:
             for saved in recorder.observe(active_ids):
                 _store_pass(database, saved)
             shown = draw_tracks(frame, detections, pipeline.labels, zone)
+            shot = shots.capture(shown, detections, pipeline.labels)
+            if shot is not None:
+                print(f"shot {shot.plate} -> {shot.name}", flush=True)
             cv2.imshow("LPR", shown)
             if cv2.waitKey(1) & 0xFF == ord("q"):
                 break

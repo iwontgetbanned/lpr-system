@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>LPR</title>
+  <link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+  <header class="top">
+    <div class="brand">
+      <span class="mark" aria-hidden="true"></span>
+      <div>
+        <p class="name">LPR</p>
+        <p class="sub">Lane watch</p>
+      </div>
+    </div>
+    <label class="camera">
+      Camera
+      <select id="camera"></select>
+    </label>
+    <label class="field">
+      Detector
+      <select id="detector"></select>
+    </label>
+    <p id="status" class="status" data-state="starting"><span class="dot" aria-hidden="true"></span><span id="status-text">Starting</span></p>
+  </header>
+
+  <main>
+    <section class="live" aria-label="Live view">
+      <div id="stage">
+        <img id="feed" alt="Live camera" src="/api/stream">
+        <div id="crop" aria-label="Lane crop">
+          <span class="handle" data-edge="left top"></span>
+          <span class="handle" data-edge="right top"></span>
+          <span class="handle" data-edge="left bottom"></span>
+          <span class="handle" data-edge="right bottom"></span>
+        </div>
+        <p id="placeholder">Waiting for a frame from the camera.</p>
+      </div>
+      <div class="toolbar">
+        <button type="button" id="draw" aria-pressed="false">Draw crop</button>
+        <p id="crop-readout" class="readout"></p>
+        <p id="notice" class="notice" role="status"></p>
+      </div>
+    </section>
+
+    <aside class="library" aria-label="Saved passes">
+      <div class="library-head">
+        <h2>Shots</h2>
+      </div>
+      <p id="shots-empty">A still is saved the first time each green box appears.</p>
+      <ul id="shots"></ul>
+      <img id="shot-view" alt="Detected plate">
+      <div class="library-head">
+        <h1>Passes</h1>
+        <label>
+          Plate
+          <input id="query" type="search" placeholder="ESZ107" autocomplete="off">
+        </label>
+      </div>
+      <p id="empty">Saved passes show up here after a plate leaves the lane.</p>
+      <ul id="passes"></ul>
+      <div class="player">
+        <p id="player-caption">Choose a pass to play its clip.</p>
+        <video id="player" controls playsinline></video>
+      </div>
+    </aside>
+  </main>
+  <script src="/static/app.js"></script>
+</body>
+</html>

@@ -14,6 +14,8 @@ def open_capture(source):
         if not capture.isOpened():
             raise RuntimeError("Could not open video source")
         capture.set(cv2.CAP_PROP_BUFFERSIZE, 1)
+        for prop in (cv2.CAP_PROP_OPEN_TIMEOUT_MSEC, cv2.CAP_PROP_READ_TIMEOUT_MSEC):
+            capture.set(prop, 5000)
         yield capture
     finally:
         capture.release()

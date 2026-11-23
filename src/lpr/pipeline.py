@@ -62,5 +62,16 @@ class Pipeline:
             locked.append(vote)
         return locked, reads, detections, zone
 
+    def reset(self) -> None:
+        """Drop track ids so a new camera does not inherit the previous lane."""
+        self.voter = PlateVoter(self.settings.plate_regex, self.settings.min_votes, self.settings.allowed_chars)
+        self.labels.clear()
+        self.plate_crops.clear()
+        self._seen.clear()
+        model = getattr(self.detector, "model", None)
+        predictor = getattr(model, "predictor", None)
+        if predictor is not None and hasattr(predictor, "trackers"):
+            del predictor.trackers
+
     def winners(self) -> list[PlateVote]:
         return self.voter.winners()

@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import threading
 from dataclasses import dataclass
+from pathlib import Path
 
 from lpr.config import Settings
 
@@ -38,17 +40,30 @@ class PlateDetector:
         if not settings.weights.exists():
             raise FileNotFoundError(f"Detector weights not found: {settings.weights}")
         self.settings = settings
+        self._lock = threading.Lock()
         self.model = YOLO(str(settings.weights))
+
+    def use(self, weights: Path) -> None:
+        """Load a different plate detector and drop the previous track ids."""
+        from ultralytics import YOLO
+
+        if not weights.is_file():
+            raise FileNotFoundError(f"Detector weights not found: {weights}")
+        model = YOLO(str(weights))
+        with self._lock:
+            self.model = model
+            self.settings.weights = weights
 
     def track_frame(self, frame):
         """Track plates in one image. ``persist`` keeps ids across calls."""
-        return self.model.track(
-            frame,
-            persist=True,
-            tracker=self.settings.tracker,
-            device=self.settings.device,
-            imgsz=self.settings.imgsz,
-            conf=self.settings.conf,
-            iou=self.settings.iou,
-            verbose=False,
-        )[0]
+        with self._lock:
+            return self.model.track(
+                frame,
+                persist=True,
+                tracker=self.settings.tracker,
+                device=self.settings.device,
+                imgsz=self.settings.imgsz,
+                conf=self.settings.conf,
+                iou=self.settings.iou,
+                verbose=False,
+            )[0]

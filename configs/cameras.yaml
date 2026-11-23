@@ -1,3 +1,15 @@
 cameras:
-  - name: reolink
-    source: env:LPR_SOURCE
+- name: Primary
+  source: env:LPR_SOURCE
+  crop:
+  - 0.3067
+  - 0.4661
+  - 0.5929
+  - 0.6609
+- name: Second
+  source: env:LPR_SOURCE_2
+  crop:
+  - 0.3
+  - 0.4
+  - 0.63
+  - 0.7
