@@ -2,10 +2,10 @@ cameras:
 - name: Primary
   source: env:LPR_SOURCE
   crop:
-  - 0.3067
-  - 0.4661
-  - 0.5929
-  - 0.6609
+  - 0.3608
+  - 0.4686
+  - 0.5262
+  - 0.591
 - name: Second
   source: env:LPR_SOURCE_2
   crop:
